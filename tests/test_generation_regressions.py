@@ -139,6 +139,11 @@ class GenerationTests(unittest.TestCase):
             stack.enter_context(patch.multiple(g, DATA_DIR=root / "data", REPORT_DIR=root / "reports", CACHE_DIR=root / "cache",
                                                LOG_DIR=root / "logs", EXPORT_DIR=root / "exports", CATEGORIES=[AI, POLICY]))
             stack.enter_context(patch.object(g, "now_local", return_value=NOW))
+            # 固定配置：不读取本机 ~/Library/.../config.json，也不随 DEFAULT_CONFIG 的开关变化。
+            # 本组用例校验「开启机会信号时」的导出与保留行为。
+            cfg = copy.deepcopy(g.modules_config.DEFAULT_CONFIG)
+            cfg["modules"]["show_opportunities"] = True
+            stack.enter_context(patch.object(g.modules_config, "load_config", return_value=cfg))
             stack.enter_context(patch.dict(os.environ, {"DIGEST_AI": "0", "DIGEST_ONLY": "", "DIGEST_ROLLING": "1" if rolling else "0"}))
             fake_tts = types.SimpleNamespace(generate_from_digest=lambda *a, **k: {})
             stack.enter_context(patch.dict(sys.modules, {"tts_brief": fake_tts}))

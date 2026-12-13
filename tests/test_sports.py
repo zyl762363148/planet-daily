@@ -77,7 +77,8 @@ class TtsNbaLineTests(unittest.TestCase):
         self.assertIn("凯尔特人95比88击败篮网", line)
         self.assertIn("黄蜂103比51击败奇才", line)
         self.assertNotIn("湖人", line)
-        self.assertTrue(line.startswith("昨晚NBA战报："))
+        # 口播全中文门槛：英文缩写 NBA 已改为中文全称。
+        self.assertTrue(line.startswith("昨晚美国职业篮球联赛战报："))
 
     def test_nba_brief_line_empty_without_finals(self):
         import tts_brief as t

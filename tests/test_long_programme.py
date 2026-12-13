@@ -1,4 +1,3 @@
-import aifc
 import importlib.util
 from pathlib import Path
 import re
@@ -13,6 +12,7 @@ def load(name, file):
     spec=importlib.util.spec_from_file_location(name,root/'backend'/file)
     module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module); return module
 
+aiff=load('aiff_compat_fixture','aiff_compat.py')
 tts=load('long_tts','tts_brief.py')
 speak=load('long_speak','speak_brief.py')
 
@@ -68,8 +68,7 @@ class LongProgrammeTests(unittest.TestCase):
     def test_automatic_playback_timeout_accounts_for_long_audio(self):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td)/'long.aiff'
-            with aifc.open(str(p),'wb') as f:
-                f.setnchannels(1);f.setsampwidth(2);f.setframerate(1);f.writeframes(bytes([0, 0])*1800)
+            aiff.write_aiff(p, bytes([0, 0])*1800, channels=1, sampwidth=2, framerate=1)
             self.assertEqual(speak.playback_timeout(p),1920)
             p.write_bytes(b'not-audio')
             self.assertEqual(speak.playback_timeout(p),1200)

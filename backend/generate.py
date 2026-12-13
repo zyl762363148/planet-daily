@@ -2071,7 +2071,9 @@ def export_reports(data: dict) -> None:
     date_text = data["date"]
     categories = data.get("categories", [])
     brief = data.get("brief") or {}
-    urls = {item["id"]: item["url"] for c in categories for item in c.get("items", [])}
+    # 缓存/降级路径下可能混入缺 url 的条目，导出报告不应因此中断整轮生成。
+    urls = {item["id"]: item["url"] for c in categories for item in c.get("items", [])
+            if item.get("id") and item.get("url")}
     brief_lines = brief_markdown(brief, urls) if brief else []
     if brief:
         text = f"# 行星日报 · 一日简报 · {date_text}\n\n" + "\n".join(brief_lines) + "\n"
@@ -2089,7 +2091,10 @@ def export_reports(data: dict) -> None:
     for category in categories:
         lines.extend(["", f"## {category['name']}", "", category.get("brief", ""), ""])
         for index, item in enumerate(category.get("items", []), 1):
-            lines.extend([f"### {index}. [{item['title']}]({item['url']})", f"- 来源：{item['source']} · {item.get('time', '')}"])
+            title = item.get("title") or "无标题"
+            url = item.get("url") or ""
+            heading = f"### {index}. [{title}]({url})" if url else f"### {index}. {title}"
+            lines.extend([heading, f"- 来源：{item.get('source', '')} · {item.get('time', '')}"])
             lines.extend(f"- {label}：{item.get(key, '')}" for label, key in (("干货", "summary"), ("为什么值得看", "takeaway"), ("解读", "interpretation")))
             if item.get("audience"):
                 lines.append(f"- 与谁有关：{item['audience']}")
@@ -2202,10 +2207,14 @@ def main() -> int:
         if value.strip()
     }
     rolling = os.environ.get("DIGEST_ROLLING", "0") == "1" and not only
+    # 限时赠送活动有严格有效期：即便 DIGEST_ONLY 只更新某个栏目，也要重新核验一次，
+    # 否则过期的旧权益会跟着同日缓存一直留在日报里。
+    always_refresh = {"tokens"}
     active_categories = [
         category
         for category in CATEGORIES
-        if category["id"] in enabled_ids and (not only or category["id"] in only)
+        if category["id"] in enabled_ids
+        and (category["id"] in always_refresh or not only or category["id"] in only)
     ]
     if not active_categories:
         log(f"没有可生成的栏目：启用={sorted(enabled_ids)}，DIGEST_ONLY={sorted(only)}")
@@ -2241,7 +2250,17 @@ def main() -> int:
             generated_by_id[category["id"]] = build_category(category, existing)
         except Exception as exc:
             log(f"{category['name']} 生成失败：{exc}")
-            if category["id"] in existing_by_id:
+            if category["id"] == "tokens":
+                # 官方活动源核验失败时不能沿用旧条目：宁可空栏，也不展示可能已过期的权益。
+                generated_by_id[category["id"]] = {
+                    **{key: category[key] for key in ("id", "name", "icon", "color")},
+                    "brief": "限时赠送来源暂不可用，本次不沿用旧权益。",
+                    "items": [],
+                    "coverage": {"checked_at": now_local().isoformat(timespec="seconds"),
+                                 "available": 0, "total": 0, "collected": 0, "retained": 0,
+                                 "issues": ["本次官方活动核验失败，不沿用旧权益"]},
+                }
+            elif category["id"] in existing_by_id:
                 generated_by_id[category["id"]] = {**existing_by_id[category["id"]], "coverage": {
                     "checked_at":now_local().isoformat(timespec="seconds"),"available":0,
                     "total":len(category.get("feeds",[])),"collected":0,"retained":len(existing_by_id[category["id"]].get("items",[])),

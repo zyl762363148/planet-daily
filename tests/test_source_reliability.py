@@ -82,6 +82,9 @@ class SourceTests(unittest.TestCase):
   self.assertEqual([row],g.source_relevant([row],'economy',{'name':'中新网国内'}))
 
 class RollingTests(unittest.TestCase):
+ def setUp(self):
+  # 信源状态是模块级缓存，跨用例残留会让「信源全挂」的覆盖统计失真。
+  g._PAYLOAD_CACHE.clear();g._FETCH_INFO.clear();g._SOURCE_STATUS.clear();g._CATEGORY_FETCH_STATUS.clear()
  def test_daily_items_survive_later_updates(self):
   category=copy.deepcopy(next(c for c in g.CATEGORIES if c['id']=='ai'))
   old=[{'id':f'old-{i}','title':f'当天早些时候新闻{i}','url':f'https://example.org/old/{i}','summary':'已发布内容。','source':'中文媒体'} for i in range(30)]

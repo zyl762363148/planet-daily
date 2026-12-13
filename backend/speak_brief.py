@@ -8,7 +8,7 @@ App 和脚本共用 data/tts/.playback.lock（POSIX flock，播放期间持有�
 """
 
 import argparse
-import aifc
+import importlib.util
 import fcntl
 import json
 import os
@@ -17,6 +17,12 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+
+# aifc 在 Python 3.13 被移除（PEP 594）；用同目录的纯标准库实现读 AIFF 头。
+# 这里按文件路径加载，兼容测试里通过 importlib.spec_from_file_location 导入本脚本的方式。
+_spec = importlib.util.spec_from_file_location("_dd_aiff_compat", Path(__file__).with_name("aiff_compat.py"))
+_aiff = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_aiff)
 
 BASE_DATA_ROOT = Path(os.environ.get(
     "DIGEST_DATA_ROOT",
@@ -150,12 +156,10 @@ def stop_process(process) -> None:
 def playback_timeout(audio: Path) -> float:
     """按音频实长加宽限，长节目不会在二十分钟处被定时播放器截断。"""
     try:
-        with aifc.open(str(audio), "rb") as sound:
-            rate = sound.getframerate()
-            duration = sound.getnframes() / rate if rate else 0
+        duration = _aiff.duration(audio)
         if duration > 0:
             return max(PLAYBACK_TIMEOUT, duration + 120)
-    except (OSError, EOFError, ValueError, aifc.Error):
+    except Exception:  # 音频头损坏或格式不认识，一律降级到默认超时
         pass
     return PLAYBACK_TIMEOUT
 

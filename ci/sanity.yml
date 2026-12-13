@@ -8,22 +8,13 @@ on:
 jobs:
   sanity:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.13']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      - name: Compile Python sources
-        run: python -m compileall -q backend
-      - name: Validate JSON fixtures
-        run: |
-          python - <<'PY'
-          import glob, json
-          files = glob.glob('backend/*.json')
-          for f in files:
-              with open(f, encoding='utf-8') as fh:
-                  json.load(fh)
-          print(f'{len(files)} JSON fixtures OK')
-          PY
-      - name: Shell syntax check
-        run: bash -n build.sh setup_tts.sh backend/run_generate.sh
+          python-version: ${{ matrix.python-version }}
+      - name: Compile, validate and run offline tests
+        run: bash ci/sanity.sh

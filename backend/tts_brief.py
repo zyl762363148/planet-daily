@@ -314,7 +314,7 @@ def clip_chapter_text(text: str, max_chars: int) -> str:
         return ""
     # RSS 和旧简报的省略号说明尾句已缺失，只保留它之前可确认完整的句子。
     if "…" in text or "..." in text:
-        fragment = re.split(r"…|\.\.\.", text, 1)[0]
+        fragment = re.split(r"…|\.\.\.", text, maxsplit=1)[0]
         complete = list(re.finditer(r"[。！？；]", fragment))
         text = fragment[:complete[-1].end()] if complete else ""
     text = text.rstrip("。；，！？ ")
@@ -831,7 +831,10 @@ def build_focused_chapters(date_text: str, digest: dict) -> list:
 
     # 用户勾选的重点栏目，每栏限量；未启用的栏目不会出现在音频里
     for cid in module_ids:
-        label = {"global":"海外新闻","wire":"国内外要闻"}.get(cid) or modules_config.module_meta(cid).get("name") or cid
+        # 章节标题必须是中文：优先用户勾选栏目的中文名，其次栏目注册表，最后才退到 id。
+        label = ({"global":"海外新闻","wire":"国内外要闻"}.get(cid)
+                 or (cats.get(cid) or {}).get("name")
+                 or modules_config.module_meta(cid).get("name") or cid)
         candidates = []
         for item in ranked(cid):
             key = article_key(item)

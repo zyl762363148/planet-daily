@@ -15,6 +15,8 @@
 
 ## 快速开始
 
+需要 Python 3.11+（3.13 已验证，不依赖 `aifc` 等已移除的标准库）；构建 macOS 客户端另需 Swift 命令行工具。下文命令均在**仓库根目录**执行，不要求把项目放在某个固定路径。
+
 ```bash
 git clone https://github.com/zyl762363148/planet-daily.git
 cd planet-daily
@@ -25,17 +27,28 @@ bash build.sh                                     # 构建 macOS App（需 Xcode
 
 - 邮件推送：复制 `backend/email.example.json` 为本地配置后填写 SMTP 信息，**不要提交配置文件**。
 - 定时任务：`setup_schedule.command` 安装 LaunchAgent，`setup_tts.sh` 配置语音环境；路径与时间可按本机情况调整。
-- 更完整的构建、配置与排障说明见 [PRODUCT.md](PRODUCT.md)、[DESIGN.md](DESIGN.md) 及下文各章节。
+- 更完整的构建、配置与排障说明见 [PRODUCT.md](PRODUCT.md)、[DESIGN.md](DESIGN.md)、[CHANGELOG.md](CHANGELOG.md) 及下文各章节。
+
+## 本地验证
+
+一套命令跑完编译、JSON、shell 语法与全部离线回归测试（CI 使用同一入口，测试不访问网络、不读写用户数据）：
+
+```bash
+bash ci/sanity.sh
+```
+
+也可以只跑测试：`python3 -m unittest discover -s tests -p 'test_*.py'`。`ci/sanity.yml` 是对应的 GitHub Actions 定义，待仓库启用 workflow 后生效。
 
 ## 目录结构
 
 | 路径 | 说明 |
 | --- | --- |
-| `backend/` | 抓取、生成、去重、简报、热榜、邮件与语音脚本 |
+| `backend/` | 抓取、生成、去重、简报、热榜、邮件与语音脚本（含 `aiff_compat.py` 的纯标准库 AIFF 头读取） |
 | `app/` | SwiftUI macOS 客户端与图标资源 |
 | `build.sh` | App 构建脚本 |
 | `setup_schedule.command` / `setup_tts.sh` | 定时任务与语音环境配置 |
 | `tests/` | 回归与质量测试 |
+| `ci/` | 本地与 CI 共用的检查脚本、GitHub Actions 定义 |
 
 ## 配置与数据
 
@@ -234,9 +247,9 @@ open "$HOME/Applications/行星日报.app"
 配置位置：`~/Library/Application Support/DailyDigest/config.json`。`rate` 是渲染起始语速，最终为达到完整节目时长可能自动调整；App 倍速单独保存。既有城市、自定义语速和其它配置在升级时保留。
 
 ```bash
-python3 ~/Developer/DailyDigest/backend/tts_brief.py --date 2026-10-28
-python3 ~/Developer/DailyDigest/backend/tts_brief.py --date 2026-10-28 --ai
-python3 ~/Developer/DailyDigest/backend/speak_brief.py --force --dry-run
+python3 backend/tts_brief.py --date 2026-10-28
+python3 backend/tts_brief.py --date 2026-10-28 --ai
+python3 backend/speak_brief.py --force --dry-run
 ```
 
 自然语音环境首次安装或修复时，在项目目录运行 `./setup_tts.sh`；选择新音色后 App 会异步重制所选日期的节目。网络不可用时已有音频仍可播放。
@@ -349,19 +362,19 @@ opencode/deepseek-v4.1-flash-free
 临时关闭 AI：
 
 ```bash
-DIGEST_AI=0 ~/Developer/DailyDigest/backend/run_generate.sh
+DIGEST_AI=0 bash backend/run_generate.sh
 ```
 
 换模型：
 
 ```bash
-DIGEST_MODEL="provider/model" ~/Developer/DailyDigest/backend/run_generate.sh
+DIGEST_MODEL="provider/model" bash backend/run_generate.sh
 ```
 
 只重新生成某个栏目（会保留其他栏目和已有专题）：
 
 ```bash
-DIGEST_ONLY=health ~/Developer/DailyDigest/backend/run_generate.sh
+DIGEST_ONLY=health bash backend/run_generate.sh
 ```
 
 注意：AI 可能会误读或遗漏原文信息，卡片保留“阅读原文”链接；健康和金融栏目尤其应以原文和专业意见为准。
@@ -389,7 +402,7 @@ DIGEST_ONLY=health ~/Developer/DailyDigest/backend/run_generate.sh
 只需要 macOS 自带的 Swift 命令行工具，不需要完整 Xcode：
 
 ```bash
-~/Developer/DailyDigest/build.sh
+bash build.sh
 ```
 
 脚本会：
@@ -403,7 +416,7 @@ DIGEST_ONLY=health ~/Developer/DailyDigest/backend/run_generate.sh
 重新生成图标：
 
 ```bash
-cd ~/Developer/DailyDigest/app/Resources
+cd app/Resources
 ./build_icon.sh
 ```
 
